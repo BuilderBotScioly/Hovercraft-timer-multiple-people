@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Timer</title>
+  <style>
+    :root{--bg:#0b1020;--card:#121a33;--text:#eef2ff;--muted:#aab3d6;--border:rgba(255,255,255,.12)}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    .wrap{max-width:900px;margin:0 auto;padding:18px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px}
+    .time{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:48px;font-weight:800;text-align:center;margin:10px 0}
+    .sub{text-align:center;color:var(--muted);font-size:12px;margin-bottom:10px}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    button{border:1px solid var(--border);background:rgba(255,255,255,.08);color:var(--text);padding:12px 14px;border-radius:12px;font-weight:800;cursor:pointer;flex:1;min-width:140px}
+    .primary{border-color:rgba(110,168,254,.45);background:rgba(110,168,254,.18)}
+    .ok{border-color:rgba(81,207,102,.55);background:rgba(81,207,102,.14)}
+    input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.06);color:var(--text);outline:none}
+    label{font-size:12px;color:var(--muted)}
+    .pill{display:inline-block;padding:4px 8px;border-radius:999px;border:1px solid var(--border);background:rgba(255,255,255,.06);color:var(--muted);font-size:12px}
+    a{color:#6ea8fe;text-decoration:none}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="row" style="justify-content:space-between;align-items:end">
+      <div>
+        <div style="font-weight:900;font-size:18px">Timer</div>
+        <div class="sub" style="text-align:left;margin:4px 0 0">
+          Room: <span class="pill" id="roomPill"></span> &nbsp; Device: <span class="pill" id="devicePill"></span>
+        </div>
+      </div>
+      <div class="row" style="flex:0">
+        <a href="index.html">Change room</a>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="time" id="timeDisplay">00:00.000</div>
+      <div class="sub" id="timerState">Connecting…</div>
+
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="startStopBtn">Start</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+
+      <div style="margin-top:12px">
+        <label for="labelInput">Label (team / trial / notes)</label>
+        <input id="labelInput" placeholder="e.g., Team 12 - Trial 2" />
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <button class="ok" id="saveBtn">Save Run to Room</button>
+        <button id="backBtn">Supervisor View</button>
+      </div>
+
+      <div class="sub" style="margin-top:10px">
+        Tip: Stop → type label → Save. (Enter in label saves.)
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+  <script type="module">
+    import { initFirebase, ensureAnonAuth, addRunToRoom } from './app.js';
+
+    // Room from URL
+    const params = new URLSearchParams(location.search);
+    const roomId = params.get('room') || '';
+    if (!roomId) location.href = 'index.html';
+
+    // UI
+    const roomPill = document.getElementById('roomPill');
+    const devicePill = document.getElementById('devicePill');
+    const timeDisplay = document.getElementById('timeDisplay');
+    const timerState = document.getElementById('timerState');
+    const startStopBtn = document.getElementById('startStopBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const labelInput = document.getElementById('labelInput');
+    const backBtn = document.getElementById('backBtn');
+
+    const deviceName = localStorage.getItem('hc_deviceName') || 'Timer';
+    roomPill.textContent = roomId;
+    devicePill.textContent = deviceName;
+
+    backBtn.onclick = () => location.href = `supervisor.html?room=${encodeURIComponent(roomId)}`;
+
+    // Timer engine
+    let running = false, startT = 0, elapsedMs = 0, rafId = null;
+    const now = () => performance.now();
+    const formatMs = (ms) => {
+      const m = Math.floor(ms / 60000);
+      const s = Math.floor((ms % 60000) / 1000);
+      const mm = Math.floor(ms % 1000);
+      return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(mm).padStart(3,'0')}`;
+    };
+    function tick(){
+      if(!running) return;
+      elapsedMs = now() - startT;
+      timeDisplay.textContent = formatMs(elapsedMs);
+      rafId = requestAnimationFrame(tick);
+    }
+    function startTimer(){
+      if(running) return;
+      running = true;
+      startT = now() - elapsedMs;
+      startStopBtn.textContent = 'Stop';
+      timerState.textContent = 'Running';
+      rafId = requestAnimationFrame(tick);
+    }
+    function stopTimer(){
+      if(!running) return;
+      running = false;
+      elapsedMs = now() - startT;
+      if(rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      timeDisplay.textContent = formatMs(elapsedMs);
+      startStopBtn.textContent = 'Start';
+      timerState.textContent = 'Stopped';
+      labelInput.focus();
+    }
+    function resetTimer(){
+      running = false; elapsedMs = 0;
+      if(rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      timeDisplay.textContent = '00:00.000';
+      startStopBtn.textContent = 'Start';
+      timerState.textContent = 'Ready';
+    }
+
+    startStopBtn.onclick = () => running ? stopTimer() : startTimer();
+    resetBtn.onclick = resetTimer;
+
+    labelInput.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter'){ e.preventDefault(); saveBtn.click(); }
+    });
+
+    // Firebase connect + save
+    initFirebase();
+    const { uid } = await ensureAnonAuth();
+    timerState.textContent = `Ready (uid: ${uid.slice(0,6)}…)`;
+
+    saveBtn.onclick = async () => {
+      if(running) stopTimer();
+      const ms = Math.max(0, Math.floor(elapsedMs));
+      if(ms <= 0) return alert('Timer is 0. Start and stop to record a run.');
+
+      const label = (labelInput.value || '').trim() || `Run ${Date.now()}`;
+      saveBtn.disabled = true;
+      try{
+        await addRunToRoom(roomId, {
+          label,
+          time_ms: ms,
+          time_display: formatMs(ms),
+          deviceName
+        });
+        labelInput.value = '';
+        timerState.textContent = 'Saved to room ✔';
+      }catch(err){
+        console.error(err);
+        alert('Could not save. Check internet / Firebase setup.');
+      }finally{
+        saveBtn.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
