@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hovercraft Event Timer</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#0b1020;color:#eef2ff}
+    .wrap{max-width:820px;margin:0 auto;padding:18px}
+    .card{background:#121a33;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px}
+    label{font-size:12px;color:#aab3d6}
+    input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#eef2ff;outline:none}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    button{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.08);color:#eef2ff;padding:10px 12px;border-radius:12px;font-weight:700;cursor:pointer}
+    .primary{border-color:rgba(110,168,254,.45);background:rgba(110,168,254,.18)}
+    .hint{color:#aab3d6;font-size:12px;line-height:1.4;margin-top:10px}
+    h1{margin:8px 0 14px;font-size:22px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Hovercraft Event Timer (Multi-Device)</h1>
+    <div class="card">
+      <div class="row">
+        <div style="flex:1;min-width:220px">
+          <label for="room">Room / Event Code</label>
+          <input id="room" placeholder="e.g., REG26-A9KF3Q" autocomplete="off" />
+        </div>
+        <div style="flex:1;min-width:220px">
+          <label for="device">This device name</label>
+          <input id="device" placeholder="e.g., Timer A" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="goTimer">Open Timer</button>
+        <button id="goSupervisor">Open Supervisor</button>
+      </div>
+
+      <div class="hint">
+        Use the same Room/Event Code on every device. Make it hard to guess (8–12 chars).
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const room = document.getElementById('room');
+    const device = document.getElementById('device');
+
+    // remember device name
+    device.value = localStorage.getItem('hc_deviceName') || '';
+    device.addEventListener('input', () => localStorage.setItem('hc_deviceName', device.value.trim()));
+
+    function nav(page){
+      const r = room.value.trim();
+      const d = device.value.trim() || 'Timer';
+      if(!r){ alert('Enter a Room/Event Code'); return; }
+      localStorage.setItem('hc_deviceName', d);
+      location.href = `${page}?room=${encodeURIComponent(r)}`;
+    }
+
+    document.getElementById('goTimer').onclick = () => nav('timer.html');
+    document.getElementById('goSupervisor').onclick = () => nav('supervisor.html');
+  </script>
+</body>
+</html>
